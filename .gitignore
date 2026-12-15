@@ -1,30 +1,43 @@
-# Environments
+# Environments and local caches
 .venv/
 venv/
 __pycache__/
 *.egg-info/
 .pytest_cache/
 .ipynb_checkpoints/
+.mypy_cache/
 
-# Data: images stay on Kaggle; only the frozen split file is versioned
+# Keep the frozen manifest; datasets and derived image caches stay local.
 data/*
 !data/splits/
 data/splits/*
 !data/splits/.gitkeep
 !data/splits/folds.csv
 
-# Model weights and run outputs (stored as Kaggle outputs, never in Git)
+# Runtime state, notes, deployment bundles and trained weights
+outputs/
+output/
+checkpoints/
 *.pt
 *.pth
 *.ckpt
 *.safetensors
-checkpoints/
-outputs/
+*.npz
+*.before-*
+.env
+.env.*
+results/final_test_predictions_*.csv
+results/figures/app/
+results/figures/gradcam_handoff/
 
-# Local tooling
+# Editor and compiler files
 .DS_Store
 .vscode/
 .idea/
 CLAUDE.md
 .claude/
 .gstack/
+*.aux
+*.log
+*.out
+*.xdv
