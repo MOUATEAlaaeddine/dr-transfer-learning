@@ -13,6 +13,7 @@ import json
 import os
 import sys
 from functools import lru_cache
+from inspect import signature
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -417,7 +418,14 @@ def robustness_assets():
     }).round(4)
 
 
-def build_app() -> gr.Blocks:
+def build_app(*, share_banner=False, hide_api=False) -> gr.Blocks:
+    event_api = {}
+    if hide_api:
+        if "api_visibility" in signature(gr.Button().click).parameters:
+            event_api = {"api_visibility": "private"}
+        else:
+            event_api = {"api_name": False}
+    internal_api = event_api or {"api_name": False}
     installed = {path.parent.name.split("__", 1)[0] for path in (ROOT / "outputs").glob("*__fold*/best.pt")}
     backbones = [name for name, key in BACKBONES.items() if key in installed] or list(BACKBONES)
     comparison_choices = [BEST_AVAILABLE]
@@ -426,6 +434,8 @@ def build_app() -> gr.Blocks:
     comparison_choices.extend(STRATEGY_LABELS[strategy] for strategy in TRANSFER_STRATEGIES)
     with gr.Blocks(title="RetinaLens Transfer Lab", delete_cache=(600, 3600)) as app:
         gr.Markdown("# RetinaLens · Transfer Lab")
+        if share_banner:
+            gr.Markdown("Educational class demo, not a medical device. Upload only de-identified fundus photos.")
         with gr.Tab("Analyze an image"):
             with gr.Row():
                 with gr.Column(scale=1, min_width=280):
@@ -435,10 +445,10 @@ def build_app() -> gr.Blocks:
                                 "format are screened before grading.")
                     if DEMO_IMAGE.is_file():
                         example = gr.Button("Load APTOS Moderate example", size="sm")
-                        example.click(lambda: str(DEMO_IMAGE), outputs=upload, queue=False)
+                        example.click(lambda: str(DEMO_IMAGE), outputs=upload, queue=False, **event_api)
                     elif PUBLIC_DEMO_IMAGE.is_file():
                         example = gr.Button("Load example fundus photo", size="sm")
-                        example.click(lambda: str(PUBLIC_DEMO_IMAGE), outputs=upload, queue=False)
+                        example.click(lambda: str(PUBLIC_DEMO_IMAGE), outputs=upload, queue=False, **event_api)
                         gr.Markdown(f"Example photo by [Mikael Häggström]({PUBLIC_DEMO_SOURCE}), CC0.")
                     backbone = gr.Radio(backbones, value=backbones[0], label="Backbone (ImageNet-pretrained)")
                     kind = gr.Radio(list(KINDS), value="blur", label="Capture quality: degradation")
@@ -457,7 +467,7 @@ def build_app() -> gr.Blocks:
                         columns += [label, heat, note]
             analysis_outputs = [banner, seen] + columns
             run.click(analyze, [upload, backbone, kind, level], analysis_outputs,
-                      concurrency_id=INFERENCE_QUEUE, concurrency_limit=1)
+                      concurrency_id=INFERENCE_QUEUE, concurrency_limit=1, **event_api)
         with gr.Tab("Compare models"):
             with gr.Tab("Same photo"):
                 gr.Markdown("Upload a photo in **Analyze an image**, then compare the models here.")
@@ -475,9 +485,9 @@ def build_app() -> gr.Blocks:
                 comparison_outputs = [prediction_note, compared_image, prediction_plot, prediction_table]
                 predict_button.click(compare_photo, [upload, kind, level, mode],
                                      comparison_outputs,
-                                     concurrency_id=INFERENCE_QUEUE, concurrency_limit=1)
+                                     concurrency_id=INFERENCE_QUEUE, concurrency_limit=1, **event_api)
                 upload.change(lambda: empty_analysis() + list(empty_comparison()),
-                              outputs=analysis_outputs + comparison_outputs, queue=False, api_name=False)
+                              outputs=analysis_outputs + comparison_outputs, queue=False, **internal_api)
             with gr.Tab("Validation results"):
                 initial_note, initial_plot, initial_table = compare_validation()
                 with gr.Row():
@@ -488,9 +498,9 @@ def build_app() -> gr.Blocks:
                 validation_plot = gr.Plot(initial_plot)
                 validation_table = gr.Dataframe(initial_table, interactive=False)
                 validation_outputs = [validation_note, validation_plot, validation_table]
-                refresh.click(compare_validation, validation_view, validation_outputs)
+                refresh.click(compare_validation, validation_view, validation_outputs, **event_api)
                 validation_view.change(compare_validation, validation_view, validation_outputs,
-                                       api_name=False)
+                                       **internal_api)
                 reported = reported_vgg19_results()
                 if not reported.empty:
                     with gr.Accordion("VGG19 scores from Abdelati’s report", open=False):
@@ -500,8 +510,8 @@ def build_app() -> gr.Blocks:
             with gr.Tab("Frozen test"):
                 test_note, test_plot, test_table = frozen_test_results()
                 test_outputs = [gr.Markdown(test_note), gr.Plot(test_plot), gr.Dataframe(test_table, interactive=False)]
-                gr.Button("Refresh frozen-test results").click(frozen_test_results, outputs=test_outputs)
-                app.load(frozen_test_results, outputs=test_outputs, api_name=False)
+                gr.Button("Refresh frozen-test results").click(frozen_test_results, outputs=test_outputs, **event_api)
+                app.load(frozen_test_results, outputs=test_outputs, **internal_api)
             heatmap, robustness_scores = robustness_assets()
             if heatmap:
                 with gr.Tab("Robustness"):
@@ -519,7 +529,7 @@ def build_app() -> gr.Blocks:
                     confusion = gr.Image(value=assets[first][0], label="Confusion matrix", interactive=False)
                     curves = gr.Image(value=assets[first][1], label="ROC and precision–recall", interactive=False)
                     configuration.change(lambda selection: assets.get(selection, (None, None)),
-                                         configuration, [confusion, curves], queue=False)
+                                         configuration, [confusion, curves], queue=False, **event_api)
                 else:
                     gr.Markdown("No generated validation plots are available in this installation.")
                 for filename, label in (("class_balance.png", "Class balance and training exposure"),

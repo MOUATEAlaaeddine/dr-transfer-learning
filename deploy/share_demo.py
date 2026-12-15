@@ -1,6 +1,7 @@
-"""Start a password-protected share link from the staged RetinaLens bundle."""
+"""Start a share link (optional password) from the staged RetinaLens bundle."""
 
 import argparse
+from inspect import signature
 from ipaddress import IPv4Address
 import os
 from pathlib import Path
@@ -10,38 +11,65 @@ import sys
 import time
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    parser.add_argument("session_dir", type=Path, help="New private directory for the tunnel and password")
+    parser.add_argument("session_dir", type=Path, help="Private directory for the tunnel and uploads")
     parser.add_argument("--reuse-session", action="store_true",
                         help="Restart a previously created private sharing session")
+    parser.add_argument("--no-auth", action="store_true",
+                        help="Allow anyone with the link to use the demo without signing in")
     parser.add_argument("--local-only", action="store_true",
-                        help="Run the password-protected app for a separately configured Gradio tunnel")
+                        help="Run the app locally for a separately configured Gradio tunnel")
     parser.add_argument("--port", type=int, default=7861, help="Local loopback port")
     parser.add_argument("--frpc-client", type=Path, help="Verified Gradio relay client for a scoped DNS fallback")
     parser.add_argument("--relay-ip", type=IPv4Address, help="IPv4 from DNS for Gradio's official TLS relay")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if bool(args.frpc_client) != bool(args.relay_ip) or (args.local_only and args.frpc_client):
         parser.error("Supply --frpc-client and --relay-ip together for a Gradio share.")
     if args.frpc_client:
         args.frpc_client = args.frpc_client.resolve()
-    bundle = args.bundle.resolve()
-    if not (bundle / "Dockerfile").is_file() or not (bundle / "configs/fundus_gate.json").is_file():
-        parser.error("Stage the compact demo before sharing it.")
-    if (bundle / "data").exists():
-        parser.error("Share the staged demo directory, which excludes the project dataset.")
-    session = args.session_dir.resolve()
-    password_path = session / "password"
-    if args.reuse_session:
-        if session.stat().st_mode & 0o077 or password_path.stat().st_mode & 0o077:
-            parser.error("The session directory and password file must be private.")
-        password = password_path.read_text(encoding="utf-8").strip()
+    return parser, args
+
+
+def session_auth(session, *, no_auth, reuse_session):
+    if reuse_session:
+        if session.stat().st_mode & 0o077:
+            raise ValueError("The session directory must be private.")
     else:
         session.mkdir(mode=0o700, parents=True, exist_ok=False)
+    if no_auth:
+        return {}
+
+    password_path = session / "password"
+    if reuse_session:
+        if password_path.stat().st_mode & 0o077:
+            raise ValueError("The password file must be private.")
+        password = password_path.read_text(encoding="utf-8").strip()
+    else:
         password = secrets.token_urlsafe(18)
         with open(password_path, "x", opener=private_file) as stream:
             stream.write(password + "\n")
+    return {
+        "auth": ("professor", password),
+        "auth_message": "RetinaLens class demo. Use an authorized, de-identified fundus photo.",
+    }
+
+
+def main():
+    parser, args = parse_args()
+    bundle = args.bundle.resolve()
+    if not (bundle / "Dockerfile").is_file() or not (bundle / "configs/fundus_gate.json").is_file():
+        parser.error("Stage the demo before sharing it.")
+    if (bundle / "data").exists():
+        parser.error("Share the staged demo directory, which excludes the project dataset.")
+    session = args.session_dir.resolve()
+    try:
+        auth = session_auth(session, no_auth=args.no_auth, reuse_session=args.reuse_session)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    if args.no_auth:
+        print("Public demo: anyone with the link can use it while this Mac is running it.", flush=True)
     os.environ["HF_HOME"] = str(session / "hf")
     os.environ["GRADIO_TEMP_DIR"] = str(session / "uploads")
     os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
@@ -51,14 +79,22 @@ def main():
 
     from app.app import build_app
 
-    demo = build_app().queue(max_size=8)
+    demo = build_app(share_banner=not args.local_only, hide_api=args.no_auth).queue(
+        max_size=8, api_open=False if args.no_auth else None
+    )
+    launch_parameters = signature(demo.launch).parameters
+    footer = {}
+    if "footer_links" in launch_parameters:
+        footer["footer_links"] = []
+    elif "show_api" in launch_parameters:
+        footer["show_api"] = False
     demo.launch(
         share=not (args.local_only or args.frpc_client), server_name="127.0.0.1", server_port=args.port,
-        auth=("professor", password),
-        auth_message="RetinaLens class demo. Use an authorized, de-identified fundus photo.",
-        footer_links=[], enable_monitoring=False, max_file_size="10mb",
-        blocked_paths=[str(bundle / name) for name in (".git", "app", "configs", "outputs", "results", "src")],
+        enable_monitoring=False, max_file_size="10mb",
+        blocked_paths=[str(bundle / name) for name in (".git", "app", "configs", "outputs", "results", "src", "data")],
         prevent_thread_lock=bool(args.frpc_client),
+        **footer,
+        **auth,
     )
     if args.frpc_client:
         run_relay(args.frpc_client, args.relay_ip, args.port, session)

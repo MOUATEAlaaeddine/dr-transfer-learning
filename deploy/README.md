@@ -35,3 +35,19 @@ The fundus input check estimates whether an upload resembles a supported capture
 The optional sample is Mikael Häggström's CC0 right-eye fundus photograph. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Fundus_photograph_of_normal_right_eye.jpg)
 
 For the full local deployment, use `python scripts/stage_demo.py output/retinalens-deploy-full --full --link-weights` on the same volume as the original checkpoints. Hard links avoid a second disk copy. Inference includes all five model families and all trained configurations for which verified checkpoints are present. Missing strategies remain labelled when a configuration has no inference checkpoint. Keep the staged directory and original checkpoints local.
+
+## Temporary Gradio share
+
+Run from the repository root with one command and a fresh session directory.
+
+```sh
+# Require a login
+caffeinate -i python deploy/share_demo.py output/retinalens-deploy-full outputs/share-protected
+
+# Open the app directly from the link
+caffeinate -i python deploy/share_demo.py output/retinalens-deploy-full outputs/share-open --no-auth
+```
+
+In the default mode, the username is `professor` and the session directory holds the generated password in a private file. With `--no-auth`, anyone with the link can use the demo and submit uploads. Share it with the intended audience and use only de-identified fundus photos. The open link hides Gradio's API footer and removes endpoints from its API listing. Gradio's HTTP queue remains reachable to run the demo.
+
+Press Ctrl-C in the launch terminal to stop sharing, or send SIGINT to the launcher process. The temporary link also expires on its own. The Mac must stay awake and online while sharing.

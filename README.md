@@ -49,6 +49,10 @@ python scripts/stage_demo.py output/retinalens-deploy-full --full --link-weights
 
 Use `--device cpu` for portability. The full app includes live inference for five model families, the team ensemble, and aggregate comparison tabs. Five VGG19 fold scores retain report-only provenance. VGG19 partial fine-tuning requires its original checkpoint for live inference.
 
+### Demo
+
+Start a temporary Gradio share with `python deploy/share_demo.py output/retinalens-deploy-full outputs/share-session`. The launcher requires a password by default. For a link the professor can open directly, use a new session directory and add `--no-auth`. Anyone with that link can run the demo while the Mac stays awake and online. Press Ctrl-C in the launch terminal or send SIGINT to the launcher when the presentation ends. The link also expires automatically. [Sharing and launch details](deploy/README.md#temporary-gradio-share)
+
 The public repository includes code, aggregate results, and LaTeX source. The authorized local project provides the checkpoints, per-image predictions, original histories and Grad-CAM assets for a full rebuild. The PDF and raw-image figures are retained in the local handoff. For full deployment close to the trained checkpoints, follow [the deployment guide](deploy/README.md).
 
 | Clean frozen-test model | Macro F1 | Accuracy |
