@@ -35,6 +35,22 @@ python app/app.py
 
 The published clean benchmark used validation-selected checkpoints, averaged each model's fold 0–2 probabilities, and evaluated 511 frozen images. The existing artifacts are under `results/`. To reproduce in a separate checkout, use the same `final_evaluation.py` command with `--skip-robustness --batch-size 8` in place of `--check-only`. Build the revised paper from `paper/` using `tectonic retinalens-paper.tex` once its generated tables and figures are present.
 
+## Handoff analyses and full app
+
+Run from the project root after restoring the authorized dataset, the 15 selected checkpoints, and the saved frozen-test predictions. The scripts write to new directories under `results/handoff-2026-12-15/`. On a Mac with Apple Silicon, use:
+
+```sh
+python scripts/robustness_eval.py --device mps --batch-size 12
+python scripts/gradcam_gallery.py --device mps
+python scripts/test_statistics.py --resamples 2000 --timing-repetitions 30
+python scripts/build_handoff_tables.py
+python scripts/stage_demo.py output/retinalens-deploy-full --full --link-weights
+```
+
+Use `--device cpu` for portability. The full app includes live inference for five model families, the team ensemble, and aggregate comparison tabs. Five VGG19 fold scores retain report-only provenance. VGG19 partial fine-tuning requires its original checkpoint for live inference.
+
+The public repository includes code, aggregate results, and LaTeX source. The authorized local project provides the checkpoints, per-image predictions, original histories and Grad-CAM assets for a full rebuild. The PDF and raw-image figures are retained in the local handoff. For full deployment close to the trained checkpoints, follow [the deployment guide](deploy/README.md).
+
 | Clean frozen-test model | Macro F1 | Accuracy |
 | --- | ---: | ---: |
 | ViT-B/16 | 0.6793 | 83.56% |
@@ -55,4 +71,4 @@ Sources are `results/final_test.csv` and `results/final_test_team_ensemble.csv`.
 | Grad-CAM interpretation (pp. 2–3) | `src/drtl/gradcam.py`, app and new paper |
 | English paper and contributions (pp. 1–4) | `paper/retinalens-paper.tex` |
 
-Data preparation, training and evaluation live in `src/drtl/`. Reproducible commands are in `scripts/`; notebooks, the Gradio app and tests have separate directories. MOUATE ALAA EDDINE prepared the split and pipeline, trained DenseNet-201 and integrated the work. MASSOUANE ABDELATI trained VGG19-BN. GUENNA IKRAM trained ViT-B/16. IGHOUMRANE Youssef trained the MobileNetV4 and scratch lane and verified the demo.
+Data preparation, training and evaluation live in `src/drtl/`. Reproducible commands are in `scripts/`. Notebooks, the Gradio app and tests have separate directories. MOUATE ALAA EDDINE prepared the split and pipeline, trained DenseNet-201 and integrated the work. MASSOUANE ABDELATI trained VGG19-BN. GUENNA IKRAM trained ViT-B/16. IGHOUMRANE Youssef trained the MobileNetV4 and scratch lane and verified the demo.

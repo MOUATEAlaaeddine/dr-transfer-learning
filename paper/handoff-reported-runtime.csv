@@ -1,0 +1,4 @@
+run_id,minutes,source
+vgg19__full_finetuning__fold0,269.7,Abdelati VGG19-BN Lane Report page 2
+vgg19__full_finetuning__fold1,347.2,Abdelati VGG19-BN Lane Report page 2
+vgg19__full_finetuning__fold2,299.6,Abdelati VGG19-BN Lane Report page 2

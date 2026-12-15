@@ -1,0 +1,6 @@
+model,strategy,test_images,test_accuracy,test_precision_macro,test_recall_macro,test_f1_macro,test_auc_macro_ovr,test_qwk,single_fold_accuracy_mean,single_fold_precision_macro_mean,single_fold_recall_macro_mean,single_fold_f1_macro_mean,single_fold_auc_macro_ovr_mean,single_fold_qwk_mean,single_fold_accuracy_std,single_fold_precision_macro_std,single_fold_recall_macro_std,single_fold_f1_macro_std,single_fold_auc_macro_ovr_std,single_fold_qwk_std,val_f1_macro_mean,absent_classes,validation_folds
+vit_b16,full_finetuning,511,0.8356,0.6970,0.6706,0.6793,0.9423,0.8941,0.8128,0.6471,0.6313,0.6329,0.9367,0.8703,0.0041,0.0103,0.0244,0.0112,0.0009,0.0132,0.6881,[],"0,1,2"
+vgg19,full_finetuning,511,0.8395,0.7167,0.6555,0.6739,0.9435,0.8861,0.8043,0.6342,0.6238,0.6177,0.9314,0.8739,0.0085,0.0265,0.0392,0.0314,0.0084,0.0096,0.6852,[],"0,1,2"
+densenet201,full_finetuning,511,0.8415,0.6876,0.6715,0.6788,0.9476,0.8915,0.8265,0.6675,0.6574,0.6587,0.9403,0.8854,0.0069,0.0152,0.0105,0.0101,0.0044,0.0033,0.6744,[],"0,1,2"
+mobilenetv4,partial_finetuning,511,0.7730,0.5806,0.6068,0.5892,0.9170,0.8611,0.7312,0.5403,0.5695,0.5463,0.9040,0.8361,0.0288,0.0338,0.0300,0.0351,0.0086,0.0247,0.5887,[],"0,1,2"
+scratch_cnn,scratch,511,0.7202,0.5222,0.5526,0.5264,0.9158,0.8035,0.7260,0.5274,0.5516,0.5295,0.9126,0.7961,0.0157,0.0152,0.0088,0.0182,0.0020,0.0124,0.5555,[],"0,1,2"

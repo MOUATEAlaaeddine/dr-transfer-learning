@@ -1,0 +1,2 @@
+model,strategy,test_images,test_accuracy,test_precision_macro,test_recall_macro,test_f1_macro,test_auc_macro_ovr,test_qwk,validation_folds,members
+team_ensemble,equal_weight,511,0.8395,0.6924,0.6542,0.6686,0.9517,0.8950,"0,1,2",4

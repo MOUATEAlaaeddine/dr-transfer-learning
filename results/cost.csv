@@ -1,0 +1,6 @@
+model,strategy,params_total,params_trainable,weights_mb,cpu_ms_per_image,train_minutes_per_fold
+vit_b16,full_finetuning,85802501,85802501.0,343.3,48.3,16.7
+vgg19,full_finetuning,139601733,,558.5,52.4,
+densenet201,full_finetuning,18102533,18102533.0,73.7,28.2,16.8
+mobilenetv4,partial_finetuning,2499429,1894405.0,10.2,21.5,6.1
+scratch_cnn,scratch,390181,390181.0,1.6,4.6,11.4

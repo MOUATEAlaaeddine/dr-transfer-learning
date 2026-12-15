@@ -1,0 +1,6 @@
+model,strategy,total,trainable,weight_mb,cpu_median_ms,mps_median_ms,warmup,measurements,training_minutes_fold0,training_minutes_source_fold0,training_minutes_fold1,training_minutes_source_fold1,training_minutes_fold2,training_minutes_source_fold2
+vit_b16,full_finetuning,85802501,85802501,343.259893,44.307354,16.724229,8,30,24.185000,verified run record,13.776667,verified run record,12.021667,verified run record
+vgg19,full_finetuning,139601733,139601733,558.484383,51.132208,30.353104,8,30,269.700000,Abdelati VGG19-BN Lane Report page 2,347.200000,Abdelati VGG19-BN Lane Report page 2,299.600000,Abdelati VGG19-BN Lane Report page 2
+densenet201,full_finetuning,18102533,18102533,73.706985,28.228251,34.607500,8,30,17.211667,verified run record,17.103333,verified run record,16.220000,verified run record
+mobilenetv4,partial_finetuning,2499429,1894405,10.181951,20.041041,4.649542,8,30,1.221667,verified run record,9.481667,verified run record,7.670000,verified run record
+scratch_cnn,scratch,390181,390181,1.573301,4.507208,1.284083,8,30,12.631667,verified run record,12.218333,verified run record,9.491667,verified run record

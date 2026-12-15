@@ -28,7 +28,7 @@ checkpoints/
 .env.*
 results/final_test_predictions_*.csv
 results/figures/app/
-results/figures/gradcam_handoff/
+results/**/gradcam_handoff/
 
 # Editor and compiler files
 .DS_Store
