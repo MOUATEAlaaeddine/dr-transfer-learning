@@ -89,3 +89,20 @@ def test_pipeline_splits_without_leakage(dataset, tmp_path):
     raw = build_eval_transform(224)(Image.open(dataset / "Mild/img1_0.jpg"))
     cached = build_eval_transform(224)(Image.open(cache / "Mild/img1_0.jpg.png"))
     assert (raw - cached).abs().mean() < 0.05
+
+
+def test_balanced_sampler_changes_training_only(dataset):
+    table = discover_images(dataset).dropna(subset=["label"])
+    table = table.drop(table[table["label"] == 3].index[:4]).copy()
+    table["group_id"] = table["image_id"]
+    splits = make_splits(table, 0.15, 5, 42)
+    config = load_config(overrides={"training": {"num_workers": 0, "balanced_sampling": True}})
+    train, val = make_fold_loaders(config, splits, 0, dataset)
+
+    labels = train.dataset.labels
+    masses = np.bincount(labels, weights=train.sampler.weights.numpy())
+    assert np.allclose(masses[masses > 0], 1)
+    assert len(train.sampler) == len(train.dataset)
+    assert list(val.sampler) == list(range(len(val.dataset)))
+    assert set(train.dataset.table["path"]).isdisjoint(val.dataset.table["path"])
+    assert set(train.dataset.table["path"]).isdisjoint(splits.loc[splits.split == "test", "path"])

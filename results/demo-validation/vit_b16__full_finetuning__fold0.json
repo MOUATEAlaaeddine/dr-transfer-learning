@@ -1,0 +1,12 @@
+{
+  "run_id": "vit_b16__full_finetuning__fold0",
+  "model": "vit_b16",
+  "strategy": "full_finetuning",
+  "fold": 0,
+  "status": "completed",
+  "data_source": "sovitrath/diabetic-retinopathy-224x224-2019-data",
+  "val_f1_macro": 0.725792,
+  "val_accuracy": 0.838762,
+  "config_hash": "bf9763284e73",
+  "splits_hash": "d950ae078e65"
+}

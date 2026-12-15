@@ -19,7 +19,7 @@ import pandas as pd
 import torch
 from PIL import Image
 from sklearn.model_selection import StratifiedGroupKFold
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 from drtl.transforms import CropRetina, build_eval_transform, build_train_transform
 
@@ -212,10 +212,10 @@ def _seed_worker(worker_id: int) -> None:
     random.seed(seed)
 
 
-def _loader(dataset, config, batch_size, shuffle) -> DataLoader:
+def _loader(dataset, config, batch_size, shuffle, sampler=None) -> DataLoader:
     workers = int(config["training"].get("num_workers", 2))
     generator = torch.Generator().manual_seed(int(config["seed"]))
-    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, num_workers=workers,
+    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, sampler=sampler, num_workers=workers,
                       worker_init_fn=_seed_worker, generator=generator,
                       persistent_workers=workers > 0, pin_memory=torch.cuda.is_available())
 
@@ -228,7 +228,13 @@ def make_fold_loaders(config: Dict[str, Any], splits: pd.DataFrame, fold: int, i
     cv = splits[splits["split"] == "cv"]
     train = FundusDataset(cv[cv["fold"] != fold], image_root, build_train_transform(size))
     val = FundusDataset(cv[cv["fold"] == fold], image_root, build_eval_transform(size))
-    return _loader(train, config, batch_size, True), _loader(val, config, batch_size, False)
+    sampler = None
+    if config["training"].get("balanced_sampling", False):
+        counts = np.bincount(train.labels, minlength=len(config["data"]["class_names"]))
+        generator = torch.Generator().manual_seed(int(config["seed"]))
+        # Keep the original epoch length and equalize expected class exposure within training.
+        sampler = WeightedRandomSampler(1.0 / counts[train.labels], len(train), generator=generator)
+    return _loader(train, config, batch_size, sampler is None, sampler), _loader(val, config, batch_size, False)
 
 
 def make_test_loader(config: Dict[str, Any], splits: pd.DataFrame, image_root: Path,

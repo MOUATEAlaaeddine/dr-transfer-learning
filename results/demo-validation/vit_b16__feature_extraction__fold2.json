@@ -1,0 +1,12 @@
+{
+  "run_id": "vit_b16__feature_extraction__fold2",
+  "model": "vit_b16",
+  "strategy": "feature_extraction",
+  "fold": 2,
+  "status": "completed",
+  "data_source": "sovitrath/diabetic-retinopathy-224x224-2019-data",
+  "val_f1_macro": 0.591295,
+  "val_accuracy": 0.753647,
+  "config_hash": "bf9763284e73",
+  "splits_hash": "d950ae078e65"
+}

@@ -1,0 +1,13 @@
+{
+  "source_title": "RetinaLens \u2014 ABDELATI VGG19-BN Lane Report",
+  "source_location": "Results, page 2",
+  "config_hash": "bf9763284e73",
+  "splits_hash": "d950ae078e65",
+  "runs": {
+    "vgg19__feature_extraction__fold1": 0.5827,
+    "vgg19__feature_extraction__fold2": 0.5344,
+    "vgg19__partial_finetuning__fold0": 0.6641,
+    "vgg19__partial_finetuning__fold1": 0.6466,
+    "vgg19__partial_finetuning__fold2": 0.6561
+  }
+}

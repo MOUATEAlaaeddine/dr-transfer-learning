@@ -249,7 +249,7 @@ def load_best(path: Path, device: str = "cpu", pretrained_fallback: bool = False
     """
     from drtl.models import build_model
 
-    ckpt = torch.load(path, map_location=device, weights_only=False)
+    ckpt = torch.load(path, map_location=device, weights_only=True)
     meta = ckpt["metadata"]
     model = build_model(meta["timm_name"], len(meta["class_names"]), pretrained=pretrained_fallback)
     model.load_state_dict(ckpt["model_state"])

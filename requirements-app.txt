@@ -1,1 +1,5 @@
 gradio>=4.44
+# Gradio on Python 3.9 imports HfFolder, which was removed in Hub 1.0.
+huggingface-hub<1.0; python_version < "3.10"
+# Gradio 4 on Python 3.9 cannot parse Pydantic 2.11's boolean JSON schemas.
+pydantic<2.11; python_version < "3.10"

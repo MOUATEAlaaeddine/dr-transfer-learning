@@ -1,0 +1,12 @@
+{
+  "run_id": "scratch_cnn__scratch__fold2",
+  "model": "scratch_cnn",
+  "strategy": "scratch",
+  "fold": 2,
+  "status": "completed",
+  "data_source": "sovitrath/diabetic-retinopathy-224x224-2019-data",
+  "val_f1_macro": 0.543255,
+  "val_accuracy": 0.730956,
+  "config_hash": "bf9763284e73",
+  "splits_hash": "d950ae078e65"
+}
