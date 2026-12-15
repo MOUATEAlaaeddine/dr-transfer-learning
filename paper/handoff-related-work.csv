@@ -1,0 +1,10 @@
+key,study,dataset,model_task,result
+gulshan,Gulshan et al. (2016),EyePACS-1; Messidor-2,CNN for referable DR,"AUC 0.991; 0.990"
+ting,Ting et al. (2017),Singapore and external cohorts,Deep learning for referable DR,Primary AUC 0.936
+abramoff,Abramoff et al. (2018),Primary care trial,Autonomous more-than-mild DR system,"87.2% sensitivity; 90.7% specificity"
+voets,Voets et al. (2019),EyePACS; Messidor-2,Public-data Inception-v3 replication,"AUC 0.94; 0.80"
+dai,Dai et al. (2021),Chinese screening cohorts,DeepDR; quality and grade plus lesion tasks,Includes separate mild-DR detection
+deepdrid,Liu et al. (2022),DeepDRiD,ISBI grading and image-quality challenge,Separate grading and quality tracks
+retfound,Zhou et al. (2023),APTOS-2019; IDRiD; Messidor-2,Retinal masked-autoencoder adaptation,"AUC 0.943; 0.822; 0.884"
+men,Men et al. (2023 preprint),APTOS external test,DINOv2 ordinal regression,"0.739 grade accuracy; 0.974 referral AUC"
+retfoundde,Sun et al. (2025),Multi-dataset evaluation,Synthetic and real images for retinal pretraining,40% of annotated data for DR grading

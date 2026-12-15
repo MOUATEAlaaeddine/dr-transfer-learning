@@ -1,0 +1,258 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=20mm]{geometry}
+\usepackage[OT1]{fontenc}
+\usepackage{graphicx,amsmath,booktabs,xcolor,hyperref}
+\renewcommand{\rmdefault}{cmr}
+\renewcommand{\ttdefault}{cmtt}
+\renewcommand{\labelitemi}{$\bullet$}
+\definecolor{ink}{HTML}{153A51}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+  pdftitle={RetinaLens: Transfer Learning for Diabetic Retinopathy Grading},
+  pdfauthor={MOUATE ALAA EDDINE, MASSOUANE ABDELATI, GUENNA IKRAM, IGHOUMRANE Youssef}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\textfloatsep}{12pt}
+\setlength{\floatsep}{9pt}
+\setlength{\abovecaptionskip}{5pt}
+\renewcommand{\topfraction}{.92}
+\renewcommand{\textfraction}{.06}
+\renewcommand{\floatpagefraction}{.55}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{5}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{generated-handoff/}{../output/retinalens-report/figures/}
+ {../results/figures/}{../results/handoff-2026-12-15/robustness/}
+ {../results/handoff-2026-12-15/gradcam_handoff/}
+ {../results/handoff-2026-12-15/statistics/}{../results/figures/app/}}
+\input{generated-handoff/findings.tex}
+\newcommand{\resulttable}[3]{%
+ \begin{table}[htbp]\centering\small
+ \caption{#2}\label{#3}\input{generated-handoff/#1.tex}
+ \end{table}}
+\newcommand{\resultfigure}[4]{%
+ \begin{figure}[htbp]\centering
+ \includegraphics[width=#1\linewidth]{#2}
+ \caption{#3}\label{#4}
+ \end{figure}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{20mm}
+\includegraphics[width=72mm]{assets/uca-fssm.png}\par
+\vspace{14mm}
+{\large Master ISI, semester 3\par}
+{Deep Learning \quad Project 6\par}
+\vspace{22mm}
+\rule{\linewidth}{0.5pt}\par
+\vspace{5mm}
+{\Huge\bfseries RetinaLens\par}
+\vspace{4mm}
+{\Large Five-grade diabetic retinopathy classification\par}
+{\large A comparison of deep transfer-learning strategies\par}
+\vspace{6mm}
+\rule{\linewidth}{0.5pt}\par
+\vspace{17mm}
+\begin{minipage}[t]{.55\linewidth}
+\raggedright
+\textbf{Prepared by}\\[3pt]
+MOUATE ALAA EDDINE\\
+MASSOUANE ABDELATI\\
+GUENNA IKRAM\\
+IGHOUMRANE Youssef
+\end{minipage}\hfill
+\begin{minipage}[t]{.39\linewidth}
+\raggedleft
+\textbf{Supervised by}\\[3pt]
+Pr. Mustapha AATILA
+\end{minipage}
+\par\vfill
+Academic year 2026--2027
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\begin{abstract}
+RetinaLens compares feature extraction, partial fine-tuning, and full fine-tuning for five-grade diabetic retinopathy using four ImageNet backbones and a scratch CNN. We evaluated three fixed validation folds from an APTOS 2019 derivative and selected each backbone's strategy before analysing 511 held-out images. Thirty-four runs have saved validation predictions, and five VGG19 scores have report-level provenance. ViT-B/16 led clean-test macro F1 (0.6793), while DenseNet-201 led accuracy (84.15\%). The paired 95\% bootstrap interval for their macro-F1 difference was [\VITDenseLower, \VITDenseUpper]. The equal-weight team ensemble improved validation macro F1 and scored 0.6686 on the clean test. Under 16 prespecified simulated degradations, \MostRobust{} had the smallest mean macro-F1 loss (\RobustChange). We report checkpoint cost, per-grade errors, and Grad-CAM attribution with an image-field sanity check. These measurements concern one dataset and an educational system.
+\end{abstract}
+\textbf{Keywords} diabetic retinopathy, fundus photography, transfer learning, ordinal grading, robustness, Grad-CAM.
+
+\textbf{GitHub} \url{https://github.com/MOUATEAlaaeddine/dr-transfer-learning}
+
+\section{Introduction}
+Diabetic retinopathy (DR) is a retinal complication of diabetes. Changes visible in color fundus photographs can support screening and grading \cite{gulshan,ting,dai}. Clinical referral studies often distinguish referable disease from the other cases. Our task is to assign one of five ordered severity grades. This finer distinction exposes disagreements at neighbouring grades and errors in uncommon grades that aggregate accuracy can conceal.
+
+Transfer learning offers a practical starting point for a few thousand labelled images. A frozen backbone reduces the number of fitted parameters. Updating part of the backbone allows task adaptation while retaining much of its pretrained representation. Updating every layer gives the strongest adaptation capacity and potentially increases compute cost and overfitting. These choices are compared with a small model whose weights are learned from the project data.
+
+We ask which configuration gives the highest validation macro F1, which checkpoint has the lowest deployment cost, and which selected model loses the least performance under controlled capture degradation. The design fixes the dataset split and evaluation procedure across architectures. Selection uses validation data. The clean test and supplementary diagnostics reuse the same locked models.
+
+\clearpage
+\section{Related work}
+Referable-DR systems have shown strong discrimination on particular clinical or public cohorts \cite{gulshan,ting,abramoff}. Their binary outcomes and eligibility rules differ from a five-grade classifier. A public-data replication highlighted how processing, annotations, and the available training population can affect reported discrimination \cite{voets}. DeepDR and DeepDRiD broaden evaluation to quality and lesions or grading \cite{dai,deepdrid}. Recent work explores retinal self-supervision, natural-image foundation backbones, and synthetic pretraining \cite{retfound,men,retfoundde}.
+
+\resulttable{related}{Selected studies. Results describe each source's evaluation and are contextual evidence. Binary referral, five-grade accuracy, AUC and annotation efficiency measure different outcomes.}{tab:related}
+
+Our contribution is a matched comparison of transfer strategies across CNN and transformer architectures with a common split, explicit run coverage, a scratch baseline, and a small reproducible analysis of robustness and interpretability. Table~\ref{tab:related} gives context for the choice of endpoints. Experiments use RetinaLens's frozen benchmark.
+
+\clearpage
+\section{Methodology}
+\subsection{Data, duplicate groups and frozen partitions}
+The assignment's example dataset was unavailable when we prepared the experiments. We used the documented fallback, a 224-pixel derivative of the APTOS 2019 Kaggle dataset \cite{aptos}. ICDR grade IDs are No DR, Mild, Moderate, Severe and Proliferative in that order. Perceptual similarity is used to group duplicates. We excluded 79 images in conflicting-grade groups, retaining 3,583. The grouped split keeps 511 images for final testing and 3,072 in the development pool. Stratified group splitting uses seed 42. Validation covers the three planned team folds, with 614, 610 and 617 validation photos. Each model sees the same four other CV folds for training in each run. Groups substitute for patient identifiers, which were unavailable.
+
+The largest class comprises 1,543 CV images and 258 test images (No DR), versus 147 CV and 25 test images for Severe. We preserved this prevalence in the evaluation partitions. Rebalancing takes place in training because moving or replicating samples in validation or test changes the evaluation population and can leak information. The split SHA-256 prefix (\texttt{d950ae078e65}) and configuration prefix (\texttt{bf9763284e73}) identify the fixed protocol.
+
+\subsection{Preprocessing and augmentation}
+We convert to RGB, crop to the illuminated field with a luminance threshold of 15, pad to a square, resize to $224\times224$ by antialiased bicubic interpolation, then apply ImageNet channel normalization. If the image has too few illuminated rows or columns, cropping falls back to its full field. Training adds horizontal and vertical flips with probability 0.5, rotation up to $20^{\circ}$, a square random crop using 90--100\% of resized area, and brightness/contrast jitter of 0.15. These changes model capture and orientation variation while preserving the grade. The evaluation pipeline is deterministic. Color-fundus staging work also employs border cropping and limited appearance augmentation \cite{men,voets}.
+
+\subsection{Backbones, transfer and optimization}
+The backbones are MobileNetV4 Conv Small \cite{mobile}, DenseNet-201 \cite{dense}, VGG19 with batch normalization \cite{vgg}, and ViT-B/16 \cite{vit}. Their classification heads have five outputs. The scratch baseline uses four convolution, normalization, activation and pooling blocks followed by global average pooling and a linear head.
+
+\begin{itemize}
+\item Feature extraction freezes all backbone parameters and updates the five-grade head with learning rate $10^{-3}$.
+\item Partial fine-tuning opens the last rounded third of architecture-defined backbone groups. The backbone and head rates are $10^{-4}$ and $10^{-3}$, respectively. Frozen normalization modules remain in evaluation mode.
+\item Full fine-tuning opens every layer and uses $3\times10^{-5}$ for both parameter groups. Scratch training uses $10^{-3}$.
+\end{itemize}
+
+The common optimizer is AdamW with weight decay $10^{-4}$, one epoch of linear warm-up, cosine decay, a 30-epoch cap and validation-loss patience of five epochs. The best checkpoint is selected by validation macro F1. The target batch is 32. Records document microbatch and accumulation overrides. Inverse-frequency weighted cross-entropy uses only training-fold class counts. The combined validation records used float32. Team training used different computers, so wall times are descriptive rather than a controlled hardware benchmark.
+
+\clearpage
+\subsection{Metrics and uncertainty}
+For class $c$, precision is $TP_c/(TP_c+FP_c)$, recall is $TP_c/(TP_c+FN_c)$ and
+\[
+ F_{1,c}=\frac{2 TP_c}{2 TP_c+FP_c+FN_c}, \quad
+ F_{1,\mathrm{macro}}=\frac{1}{5}\sum_{c=0}^4F_{1,c},
+ \qquad \mathrm{Acc}=\frac{\sum_c TP_c}{N}.
+\]
+Zero denominators contribute zero. We report one-vs-rest ROC AUC and precision--recall curves from softmax probabilities. Quadratic weighted kappa uses the squared distance between ordered grades, $\kappa_w=1-\sum_{ij}w_{ij}O_{ij}/\sum_{ij}w_{ij}E_{ij}$ where $w_{ij}=(i-j)^2$ and $E$ is the independent marginals expectation. Reported fold SDs are sample SDs. Bootstrap intervals use 2,000 seed-42 image resamples, with identical indices for every classifier. We resample the saved paired predictions and labels, recompute the metrics, and report 2.5th and 97.5th percentiles. These intervals account for test-image sampling and do not account for training variability or unknown patient clusters.
+
+\subsection{Locked test, simulated degradation and cost}
+We choose each backbone's transfer strategy by mean validation macro F1. For the clean benchmark we average the corresponding fold 0--2 softmax outputs and take the most probable grade. The predefined team ensemble averages the four pretrained backbone vectors with equal weights. All six model outputs are evaluated against the same freeze.
+
+For robustness we apply Gaussian blur (radii 1, 2, 3.5 and 5 px at 224 px), brightness factors 0.8, 0.6, 0.45 and 0.3, Gaussian input noise (standard deviations 8, 16, 28 and 40), and JPEG qualities 50, 25, 12 and 5. The degradation precedes preprocessing. Noise is deterministic, with seed 42 plus the frozen row index. Robustness is the mean of the 16 differences from each model's own clean macro F1, where a value closer to zero means less loss. We also report absolute mean degraded F1 and the average within-condition SD across the three fold predictions. This measures the selected checkpoints' sensitivity to four simulations.
+
+Cost uses one fold-0 checkpoint, a synthetic $224\times224$ tensor, batch size one, eight warm-up calls, and the median of 30 forward calls on each available device. MPS timing waits for device synchronization. It excludes model loading, file decoding, and the demo's additional checks. Trainable parameters are reconstructed from the locked strategy.
+
+\subsection{Grad-CAM and app scope}
+Grad-CAM weights spatial activations by the mean gradient of a target-class logit \cite{gradcam}. For ViT, the final block's patch activations are reshaped to a 14 by 14 grid after removing the prefix token. Each result uses the fold-0 model and targets the selected three-fold predictor's top grade. Per grade and model, we sort frozen image IDs, select the first two correct results and first error when available, and retain the selections in the manifest. A cross-model grid uses the lowest image ID from each true grade for all models.
+
+For a coarse attribution check, we divide the activation mass inside the luminance-derived fundus-field mask by the total nonzero mass and report the mask area separately. This checks whether attribution is mostly within the visible field. It does not validate lesion localization. The app applies a separate input filter before running grade predictions. That filter is bypassed for the clean and degraded academic benchmarks so every locked model sees every frozen image.
+
+\clearpage
+\section{Results}
+\subsection{Cross-validation}
+Table~\ref{tab:cv} compares the 13 configurations on validation folds 0--2. Thirty-four runs have independent prediction CSVs. VGG19 feature extraction folds 1--2 and partial fine-tuning folds 0--2 have only the reported macro F1 from the team's lane report. We incorporated those values for strategy selection while retaining their provenance. Per-image ROC, precision--recall and confusion for those missing exports are unavailable. The pooled VGG19 feature extraction panel represents its one available fold. The missing exports were not retrained or fabricated.
+
+\resulttable{cv}{Validation macro F1 and sample SD over three folds. The last column counts folds with per-image CSVs and folds supported only by the VGG19 lane report.}{tab:cv}
+\resultfigure{.84}{macro_f1_by_fold.png}{Validation macro-F1 fold values with saved per-image predictions. The five report-only records are represented separately in Table~\ref{tab:cv}.}{fig:folds}
+
+\clearpage
+\subsection{Learning histories}
+Thirteen original histories record training loss, validation loss and validation accuracy. They do not record training accuracy. We plotted the recorded quantities and left unrecorded curves absent. Learning curves describe the histories available for DenseNet, MobileNet and one VGG19 run. Original checkpoint selection and performance remain in the run records.
+\resultfigure{.94}{learning_1.png}{Original learning histories, part 1. Training and validation loss appear on the left. Validation accuracy appears on the right.}{fig:learn1}
+
+\clearpage
+Figures~\ref{fig:learn2} and~\ref{fig:learn3} complete the available training history set. The absence of full ViT and VGG histories limits comparisons of convergence. The recorded DenseNet histories show changing validation accuracy across epochs. Checkpoint choice comes from macro F1, which can move differently from accuracy on the imbalanced folds.
+\resultfigure{.86}{learning_2.png}{Original learning histories, part 2. Each row identifies the backbone, strategy and validation fold.}{fig:learn2}
+\resultfigure{.75}{learning_3.png}{Original learning histories, part 3. No new training was performed for these figures.}{fig:learn3}
+
+\clearpage
+\subsection{Frozen-test performance and errors}
+ViT-B/16 has the highest measured clean macro F1. DenseNet-201 has the highest measured clean accuracy, and the ensemble has the highest measured QWK. The paired change from DenseNet to ViT is \VITDenseDifference{}, with interval [\VITDenseLower, \VITDenseUpper]. The overlap with zero limits any claim of a reliability advantage for ViT on this test. The five-model and team-ensemble confusion matrices are available with the supplementary tables.
+\resulttable{test}{Clean scores and paired percentile bootstrap intervals. Macro F1, accuracy and QWK are reported in units of one.}{tab:test}
+\resulttable{pairs}{Pairs against ViT-B/16. Interval endpoints come from the same images resampled together.}{tab:pairs}
+\resulttable{recall}{Recall by true grade. Rows of normalized confusion matrices give the same grade-wise values on their diagonals.}{tab:recall}
+
+Table~\ref{tab:recall} shows that high No DR recall can coexist with missed Mild or Severe disease. Mild is adjacent to both No DR and Moderate and can be underrepresented by accuracy. Severe has only 25 frozen examples, so a few classifications materially affect its recall. QWK captures the extra cost of errors across multiple grades. The normalized matrices divide each true-grade row by its support, preserving the distinction between errors in common and uncommon grades.
+
+\clearpage
+\resultfigure{.90}{test_vit_b16.png}{ViT-B/16 on the frozen images. Top: confusion counts and within-true-grade percentages. Bottom: one-vs-rest ROC and precision--recall curves.}{fig:vit-test}
+\resultfigure{.84}{confusion_team_ensemble.png}{Team ensemble confusion counts and row-normalized matrix. Class order is fixed across models.}{fig:ensemble-cm}
+
+\clearpage
+\subsection{Cost and training-only imbalance intervention}
+The scratch model has the fewest parameters and smallest single checkpoint. MobileNetV4 is the lightest pretrained option by weight size and trainable parameter count among the selected strategies. The measured latency in Table~\ref{tab:cost} is device- and implementation-specific. It excludes the three-fold ensemble's repeated forward passes. Table~\ref{tab:train-time} separates training times per fold. The VGG19 durations come from Abdelati's lane report. The remaining values come from verified run records.
+\resulttable{cost}{Single-checkpoint size and median CPU and Apple MPS forward time. MB is decimal.}{tab:cost}
+\resulttable{training_time}{Wall-clock training minutes per selected validation fold, where recorded. Hardware was not held constant.}{tab:train-time}
+
+A MobileNetV4 feature-extraction pilot used balanced sampling on its training fold. Validation accuracy held at 68.89\%, while macro F1 rose from 0.5052 to 0.5189. Mild and Severe recall rose, while Moderate recall declined. The intervention was compared on the same fold and was not used to select or tune on the test. The original split remains intact.
+\resulttable{pilot}{Training-only intervention on one MobileNetV4 validation fold.}{tab:pilot}
+
+\clearpage
+\subsection{Robustness to simulated acquisition degradation}
+Using mean change from clean as the criterion, \MostRobust{} retains the most macro F1 (mean change \RobustChange, mean degraded F1 \RobustFOne). Table~\ref{tab:robust} gives the absolute scores as a second criterion because a lower clean score can make the mean change appear smaller. The final column is the original validation-fold macro-F1 SD where available. The separate mean test-fold SD is computed from fold-specific predictions within each degradation condition. These summaries describe sampled perturbations of the same 511 images and do not measure external-camera generalization.
+\resulttable{robustness}{Mean over the 16 degradations. Change is degraded minus clean macro F1. The team ensemble has no independent single-configuration CV SD in this table.}{tab:robust}
+\resultfigure{.98}{robustness_heatmap.png}{Mean macro-F1 change for every model and degradation. Each cell represents all 511 frozen photos at one condition.}{fig:robust-heat}
+
+\clearpage
+\begin{figure}[htbp]\centering
+\includegraphics[width=.48\linewidth]{robustness_blur.png}
+\includegraphics[width=.48\linewidth]{robustness_underexposure.png}\\
+\includegraphics[width=.48\linewidth]{robustness_noise.png}
+\includegraphics[width=.48\linewidth]{robustness_jpeg.png}
+\caption{Robustness curves across the four levels of blur, under-exposure, noise, and JPEG compression.}
+\label{fig:robust-curves}
+\end{figure}
+
+\IfFileExists{../results/figures/app/retinalens-compare.png}{%
+\begin{figure}[htbp]\centering
+\includegraphics[width=.79\linewidth,height=.38\textheight,keepaspectratio]{retinalens-compare.png}
+\caption{Local app comparison on the licensed demo photo. The chart shows probabilities from five installed models.}
+\label{fig:app}
+\end{figure}
+}{}
+
+\clearpage
+\section{Interpretability}
+Figure~\ref{fig:cam-cross} uses the same five images for all models. The positive attribution maps differ in spatial coverage. Some responses are concentrated in small regions, while others spread across the retinal field. Overlays are shown alongside a deterministic by-grade gallery selection that includes errors (Figure~\ref{fig:cam-examples}). Localized relevance near a bright region can arise from the optic disc, a lesion, illumination or other evidence. Without lesion masks or clinician review, these images cannot establish which of those explanations applies.
+
+\resultfigure{.78}{gradcam_cross_model.png}{Grad-CAM with one shared held-out image per true grade. Each fold-0 model explains the predicted class of its three-fold probability average.}{fig:cam-cross}
+
+\clearpage
+\resultfigure{.61}{gradcam_vit_b16.png}{ViT-B/16 gallery. Each row uses up to two correct cases and one error selected by ascending image ID. The captions show true and targeted grades.}{fig:cam-examples}
+\resulttable{cam}{Shared-image CAM mass inside the luminance-derived field and mean fraction of pixels in the field. Empty maps are omitted from the mass average.}{tab:mass}
+
+\clearpage
+\section{Discussion}
+\textbf{Accuracy.} ViT-B/16 leads on validation and on the test macro-F1 point estimate. DenseNet is an equally plausible top performer under the paired test interval. Its slightly higher accuracy demonstrates the effect of weighting classes by support. VGG19 full fine-tuning is also close on this test. The selected ensemble improves validation performance and ordinal agreement on the clean test, whereas its macro F1 falls below the strongest individual model. Equal weighting can dilute a correct minority-grade prediction. This explanation is plausible and not an experimentally isolated cause.
+
+\textbf{Cost and robustness.} The \SmallestModel{} is the smallest checkpoint. MobileNetV4 retains a smaller cost than the other pretrained networks. Robustness depends on the question. The relative-stability ranking (Table~\ref{tab:robust}) compares losses from each model's clean baseline, and the absolute degraded F1 column compares expected scores across this fixed set of scenarios. Confidence intervals from the clean images do not generalize to unobserved cameras.
+
+\textbf{Transfer strategy.} Full fine-tuning marginally leads the larger pretrained backbones on the validation grid. MobileNetV4 works better with partial than full fine-tuning in these runs. Retaining early representations while using a different head learning rate, small sample size, and normalization behaviour are candidate explanations. The design changes these mechanisms together, so it cannot identify a causal factor. VGG19's two partially documented strategies make the numerical strategy comparison auditable at score level only. The selected VGG19 full-tuning strategy has prediction CSVs for all three folds.
+
+\textbf{Limitations.} These results use one dataset derivative, 224-pixel inputs, three of five preassigned folds, and only 25 Severe frozen images. Perceptual duplicate grouping is not patient grouping. Label ambiguity, acquisition distribution, device-dependent latency, and per-image rather than patient-cluster bootstrap limit external interpretation. Attribution can respond to anatomy, artefacts and model shortcuts, and the in-field metric is a screening check. Thirteen original histories lack training accuracy and some configurations have no epoch history. The fundus-input filter belongs to the demonstration. It accepted 579/616 APTOS validation photos and rejected 16/16 heterogeneous example negatives in its local audit, without external validation.
+
+\section{Conclusion}
+RetinaLens provides a frozen and reproducible comparison of architectures, transfer strategies and a lightweight baseline. ViT-B/16 leads validation macro F1, closely followed by other full-tuned models on the held-out benchmark. The scratch CNN minimizes model size, while MobileNetV4 offers the lightest pretrained checkpoint. Simulated acquisition degradation and paired confidence intervals add context to point rankings. The results support an educational demonstration and motivate independent camera and patient-level validation.
+
+\section*{Contributions}
+\resulttable{contributions}{Team contributions recorded in the existing project handoff.}{tab:contrib}
+
+\clearpage
+\appendix
+\section{Assignment traceability}
+\begin{itemize}
+\item Assignment pp. 1--3, dataset and methods. See the frozen group split, preprocessing, strategy details and metric definitions in Methodology.
+\item Assignment p. 3, learning and evaluation curves. See Figures~\ref{fig:learn1}--\ref{fig:learn3} and~\ref{fig:vit-test} and the companion figure directories.
+\item Assignment p. 3, comparison. See Tables~\ref{tab:test}, \ref{tab:cost}, and \ref{tab:robust} plus the paired bootstrap and full condition CSVs.
+\item Assignment pp. 2--3, interpretation. See Figures~\ref{fig:cam-cross} and~\ref{fig:cam-examples} and the selection manifest.
+\item Assignment pp. 1--4, English paper, Git documentation and contributions. The repository README records instructions and Table~\ref{tab:contrib} lists contributions.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{aptos} Sovitrath. \href{https://www.kaggle.com/datasets/sovitrath/diabetic-retinopathy-224x224-2019-data}{Diabetic Retinopathy 224x224 (2019 Data)}. Kaggle dataset.
+\bibitem{gulshan} Gulshan et al. Development and validation of a deep learning algorithm for detection of diabetic retinopathy in retinal fundus photographs. \emph{JAMA}, 2016. \href{https://doi.org/10.1001/jama.2016.17216}{DOI}.
+\bibitem{ting} Ting et al. Development and validation of a deep learning system for diabetic retinopathy and related eye diseases using retinal images from multiethnic populations with diabetes. \emph{JAMA}, 2017. \href{https://doi.org/10.1001/jama.2017.18152}{DOI}.
+\bibitem{abramoff} Abramoff et al. Pivotal trial of an autonomous AI-based diagnostic system for detection of diabetic retinopathy in primary care offices. \emph{npj Digital Medicine}, 2018. \href{https://doi.org/10.1038/s41746-018-0040-6}{DOI}.
+\bibitem{voets} Voets, M{\o}llersen and Bongo. Reproduction study using public data of a deep learning algorithm for detection of diabetic retinopathy in retinal fundus photographs. \emph{PLoS ONE}, 2019. \href{https://doi.org/10.1371/journal.pone.0217541}{DOI}.
+\bibitem{dai} Dai et al. A deep learning system for detecting diabetic retinopathy across the disease spectrum. \emph{Nature Communications}, 2021. \href{https://doi.org/10.1038/s41467-021-23458-5}{DOI}.
+\bibitem{deepdrid} Liu et al. DeepDRiD: Diabetic retinopathy-grading and image quality estimation challenge. \emph{Patterns}, 2022. \href{https://pubmed.ncbi.nlm.nih.gov/35755875/}{Publication}.
+\bibitem{retfound} Zhou et al. A foundation model for generalizable disease detection from retinal images. \emph{Nature}, 2023. \href{https://doi.org/10.1038/s41586-023-06555-x}{DOI}.
+\bibitem{men} Men et al. DRStageNet: Deep learning for diabetic retinopathy staging from fundus images. arXiv preprint, 2023. \href{https://arxiv.org/abs/2312.14891}{Preprint}.
+\bibitem{retfoundde} Sun et al. A data-efficient strategy for building high-performing medical foundation models. \emph{Nature Biomedical Engineering}, 2025. \href{https://doi.org/10.1038/s41551-025-01365-0}{DOI}.
+\bibitem{mobile} Qin et al. MobileNetV4: Universal models for the mobile ecosystem. ECCV, 2024. \href{https://arxiv.org/abs/2404.10518}{Preprint}.
+\bibitem{dense} Huang et al. Densely connected convolutional networks. CVPR, 2017. \href{https://arxiv.org/abs/1608.06993}{Preprint}.
+\bibitem{vgg} Simonyan and Zisserman. Very deep convolutional networks for large-scale image recognition. ICLR, 2015. \href{https://arxiv.org/abs/1409.1556}{Preprint}.
+\bibitem{vit} Dosovitskiy et al. An image is worth 16x16 words: Transformers for image recognition at scale. ICLR, 2021. \href{https://arxiv.org/abs/2010.11929}{Preprint}.
+\bibitem{gradcam} Selvaraju et al. Grad-CAM: Visual explanations from deep networks via gradient-based localization. ICCV, 2017. \href{https://openaccess.thecvf.com/content_ICCV_2017/html/Selvaraju_Grad-CAM_Visual_Explanations_ICCV_2017_paper.html}{Publication}.
+\end{thebibliography}
+\end{document}
